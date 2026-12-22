@@ -85,6 +85,14 @@
     h1 { font-size: 26px; }
     input, select, textarea { font-size: 16px; }
   }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; margin-top: 16px; }
+  .actions button { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  .actions .saved { font-size: 14px; opacity: 0.75; }
+  @media print {
+    .actions, footer { display: none !important; }
+    .tool { grid-template-columns: 1fr !important; }
+    .outputs { position: static !important; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -98,10 +106,15 @@
     <form id="form" class="panel" onsubmit="return false"></form>
     <div class="panel outputs" id="outputs" role="group" aria-label="Results" aria-live="polite"></div>
   </div>
+  <div class="actions">
+    <button type="button" id="print">Print or save as PDF</button>
+    <button type="button" id="reset">Start again</button>
+    <span class="saved" id="saved" aria-live="polite"></span>
+  </div>
   <footer>Made with Craftbench. Works offline.</footer>
 </main>
 <script>
-const TOOL = {"id":"tool-qur-an-reading-tracker-mwca1i50","name":"Qur'an reading tracker","description":"Tracks pages or minutes read against a goal the viewer sets, with space for the creator's own encouragement.","category":"Trackers","tags":["Qur'an reading","reading tracker","Muslim lifestyle","islamlewis","free sample"],"fields":[{"id":"tracking_unit","label":"Track by","type":"select","defaultValue":"pages","options":[{"label":"Pages","value":"pages"},{"label":"Minutes","value":"minutes"}],"help":"Choose one unit for this sitting. If you change it, update your goal and amount read to match."},{"id":"reading_goal","label":"Your goal for this sitting","type":"number","defaultValue":10,"min":1,"step":1,"help":"Enter your own goal in your selected unit. The sample value is editable, not a recommendation."},{"id":"amount_read","label":"Read so far","type":"number","defaultValue":0,"min":0,"step":1,"help":"Enter the pages or minutes you have completed during this sitting. Update this number as you go."},{"id":"creator_encouragement","label":"Creator's own encouragement","type":"textarea","defaultValue":"","placeholder":"[Creator: add your own encouragement here before sharing.]","help":"Reserved for the creator's own words. No religious wording is supplied in this sample."}],"outputs":[{"id":"selected_unit","label":"Your tracking unit","formula":"tracking_unit","format":"text"},{"id":"goal_progress","label":"Goal completed","formula":"clamp(amount_read / max(1, reading_goal), 0, 1)","format":"percent","description":"Progress towards your goal for this sitting, capped at 100%."},{"id":"remaining","label":"Remaining to reach your goal","formula":"max(0, reading_goal - max(0, amount_read))","format":"number","description":"Pages or minutes remaining, using your selected unit."},{"id":"encouragement","label":"A note from the creator","formula":"creator_encouragement","format":"text","description":"Displays only the creator's supplied words. Blank until the creator adds their message."}],"createdAt":"2026-11-11T15:31:45.300Z","updatedAt":"2026-11-11T15:31:45.300Z"};
+const TOOL = {"id":"tool-qur-an-reading-tracker-mwca1i50","name":"Qur'an reading tracker","description":"Set a reading goal in pages or minutes and track what is left.","category":"Trackers","tags":["Qur'an reading","reading tracker","Muslim lifestyle","islamlewis","free sample"],"fields":[{"id":"tracking_unit","label":"Track by","type":"select","defaultValue":"pages","options":[{"label":"Pages","value":"pages"},{"label":"Minutes","value":"minutes"}],"help":"Choose one unit for this sitting. If you change it, update your goal and amount read to match."},{"id":"reading_goal","label":"Your goal for this sitting","type":"number","defaultValue":10,"min":1,"step":1,"help":"Enter your own goal in your selected unit. The sample value is editable, not a recommendation."},{"id":"amount_read","label":"Read so far","type":"number","defaultValue":0,"min":0,"step":1,"help":"Enter the pages or minutes you have completed during this sitting. Update this number as you go."},{"id":"creator_encouragement","label":"Creator's own encouragement","type":"textarea","defaultValue":"","placeholder":"[Creator: add your own encouragement here before sharing.]","help":"Reserved for the creator's own words. No religious wording is supplied in this sample."}],"outputs":[{"id":"selected_unit","label":"Your tracking unit","formula":"tracking_unit","format":"text"},{"id":"goal_progress","label":"Goal completed","formula":"clamp(amount_read / max(1, reading_goal), 0, 1)","format":"percent","description":"Progress towards your goal for this sitting, capped at 100%."},{"id":"remaining","label":"Remaining to reach your goal","formula":"max(0, reading_goal - max(0, amount_read))","format":"number","description":"Pages or minutes remaining, using your selected unit."},{"id":"encouragement","label":"A note from the creator","formula":"creator_encouragement","format":"text","description":"Displays only the creator's supplied words. Blank until the creator adds their message."}],"createdAt":"2026-11-11T15:31:45.300Z","updatedAt":"2026-11-11T15:31:45.300Z"};
 
 // Craftbench formula runtime v2
 const evaluate = (function createEvaluator() {
@@ -400,7 +413,49 @@ function compute() {
   }
 }
 
+// Answers are kept on this device only (nothing is sent anywhere). Some in-app browsers block storage; then the
+// tool still works, it just does not remember.
+const STORE_KEY = "craftbench:" + TOOL.name + ":" + TOOL.fields.map((f) => f.id).join(",");
+const savedEl = document.getElementById("saved");
+function store() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function restore() {
+  const s = store();
+  if (!s) return;
+  let saved = null;
+  try { saved = JSON.parse(s.getItem(STORE_KEY) || "null"); } catch (e) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  for (const f of TOOL.fields) {
+    const el = document.getElementById(f.id);
+    if (!el || !(f.id in saved)) continue;
+    if (f.type === "toggle") el.checked = Boolean(saved[f.id]);
+    else el.value = saved[f.id];
+    if (f.type === "slider") {
+      const val = el.parentNode.querySelector(".val");
+      if (val) val.textContent = el.value;
+    }
+  }
+}
+function save() {
+  const s = store();
+  if (!s) { savedEl.textContent = ""; return; }
+  try { s.setItem(STORE_KEY, JSON.stringify(readValues())); savedEl.textContent = "Saved on this device"; }
+  catch (e) { savedEl.textContent = ""; }
+}
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("reset").addEventListener("click", () => {
+  const s = store();
+  try { if (s) s.removeItem(STORE_KEY); } catch (e) {}
+  renderFields();
+  compute();
+  savedEl.textContent = "";
+});
+form.addEventListener("input", save);
+form.addEventListener("change", save);
+
 renderFields();
+restore();
 compute();
 </script>
 </body>
