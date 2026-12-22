@@ -85,6 +85,14 @@
     h1 { font-size: 26px; }
     input, select, textarea { font-size: 16px; }
   }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; margin-top: 16px; }
+  .actions button { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  .actions .saved { font-size: 14px; opacity: 0.75; }
+  @media print {
+    .actions, footer { display: none !important; }
+    .tool { grid-template-columns: 1fr !important; }
+    .outputs { position: static !important; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -98,10 +106,15 @@
     <form id="form" class="panel" onsubmit="return false"></form>
     <div class="panel outputs" id="outputs" role="group" aria-label="Results" aria-live="polite"></div>
   </div>
+  <div class="actions">
+    <button type="button" id="print">Print or save as PDF</button>
+    <button type="button" id="reset">Start again</button>
+    <span class="saved" id="saved" aria-live="polite"></span>
+  </div>
   <footer>Made with Craftbench. Works offline.</footer>
 </main>
 <script>
-const TOOL = {"id":"tool-middle-earth-paint-bench-tracker-mwcofoe9","name":"Paint recipe and project tracker","description":"Logs each model or terrain piece, the paints and steps used, and what is still on the bench.","category":"Gaming & Hobby","tags":["painting_in_arda","tabletop","terrain","Middle-earth","paint recipes","project tracker"],"fields":[{"id":"project_name","label":"Model or terrain piece","type":"text","defaultValue":"Free sample: ruined watchtower wall","placeholder":"e.g. Ranger captain or ruined gateway","help":"Work on one entry at a time. Include a distinguishing detail so you can identify the piece later."},{"id":"paint_recipe","label":"Paints and mixes","type":"textarea","defaultValue":"Stone base: dark grey.\nStone highlight: 2 parts mid grey + 1 part warm ivory.\nShade: 1 part dark brown paint + 4 parts glazing medium; test before applying.\nMoss: muted olive green, stippled sparingly.","placeholder":"Area — paint name or colour — mix ratio — dilution","help":"Use your own paint names. Record ratios in parts and note the medium used so you can repeat the finish."},{"id":"project_steps","label":"Painting steps and session notes","type":"textarea","defaultValue":"1. Basecoat the stone dark grey. DONE\n2. Apply the brown shade to recesses; allow to dry. DONE\n3. Drybrush the grey-and-ivory highlight over raised edges.\n4. Stipple olive moss near the base.\nNext action: drybrush the stone.","placeholder":"Number your steps, mark finished steps DONE, and leave a clear next action.","help":"Record application methods and drying reminders. Update the completed-step count below when you finish a step."},{"id":"total_steps","label":"Planned steps","type":"number","defaultValue":4,"min":1,"step":1,"unit":"steps","help":"Count the numbered steps for this piece. Add more if the plan changes."},{"id":"completed_steps","label":"Completed steps","type":"number","defaultValue":2,"min":0,"step":1,"unit":"steps","help":"Count fully finished steps, not steps you have only started."},{"id":"bench_queue","label":"Still on the bench","type":"textarea","defaultValue":"Ruined watchtower wall — next: stone drybrush.\nRanger captain — next: basecoat cloak.\nRocky outcrop — next: add ground texture.","placeholder":"One piece per line — current stage — next action","help":"Keep this short and actionable. Move completed pieces into your own archive."}],"outputs":[{"id":"steps_remaining","label":"Steps left on this piece","formula":"max(0, max(1, floor(total_steps)) - max(0, floor(completed_steps)))","format":"number","suffix":" steps","description":"Planned steps minus completed steps, with a minimum of zero."},{"id":"project_progress","label":"Painting progress","formula":"clamp(floor(completed_steps) / max(1, floor(total_steps)), 0, 1)","format":"percent","description":"Progress by step count, not estimated painting time."},{"id":"recipe_reference","label":"Recipe to keep","formula":"paint_recipe","format":"text","description":"Copy this recipe alongside the piece’s name and numbered steps into your own notes."},{"id":"bench_reference","label":"Your bench at a glance","formula":"bench_queue","format":"text","description":"Your current queue and next actions, ready to copy for the next hobby session."}],"createdAt":"2026-11-11T22:14:41.217Z","updatedAt":"2026-11-11T22:14:41.217Z"};
+const TOOL = {"id":"tool-middle-earth-paint-bench-tracker-mwcofoe9","name":"Paint recipe and project tracker","description":"Logs each model or terrain piece, the paints and steps used, and what is still on the bench.","category":"Gaming & Hobby","tags":["painting_in_arda","tabletop","terrain","Middle-earth","paint recipes","project tracker"],"fields":[{"id":"project_name","label":"Model or terrain piece","type":"text","defaultValue":"Ruined watchtower wall","placeholder":"e.g. Ranger captain or ruined gateway","help":"Work on one entry at a time. Include a distinguishing detail so you can identify the piece later."},{"id":"paint_recipe","label":"Paints and mixes","type":"textarea","defaultValue":"Stone base: dark grey.\nStone highlight: 2 parts mid grey + 1 part warm ivory.\nShade: 1 part dark brown paint + 4 parts glazing medium; test before applying.\nMoss: muted olive green, stippled sparingly.","placeholder":"Area — paint name or colour — mix ratio — dilution","help":"Use your own paint names. Record ratios in parts and note the medium used so you can repeat the finish."},{"id":"project_steps","label":"Painting steps and session notes","type":"textarea","defaultValue":"1. Basecoat the stone dark grey. DONE\n2. Apply the brown shade to recesses; allow to dry. DONE\n3. Drybrush the grey-and-ivory highlight over raised edges.\n4. Stipple olive moss near the base.\nNext action: drybrush the stone.","placeholder":"Number your steps, mark finished steps DONE, and leave a clear next action.","help":"Record application methods and drying reminders. Update the completed-step count below when you finish a step."},{"id":"total_steps","label":"Planned steps","type":"number","defaultValue":4,"min":1,"step":1,"unit":"steps","help":"Count the numbered steps for this piece. Add more if the plan changes."},{"id":"completed_steps","label":"Completed steps","type":"number","defaultValue":2,"min":0,"step":1,"unit":"steps","help":"Count fully finished steps, not steps you have only started."},{"id":"bench_queue","label":"Still on the bench","type":"textarea","defaultValue":"Ruined watchtower wall — next: stone drybrush.\nRanger captain — next: basecoat cloak.\nRocky outcrop — next: add ground texture.","placeholder":"One piece per line — current stage — next action","help":"Keep this short and actionable. Move completed pieces into your own archive."}],"outputs":[{"id":"steps_remaining","label":"Steps left on this piece","formula":"max(0, max(1, floor(total_steps)) - max(0, floor(completed_steps)))","format":"number","suffix":" steps","description":"Planned steps minus completed steps, with a minimum of zero."},{"id":"project_progress","label":"Painting progress","formula":"clamp(floor(completed_steps) / max(1, floor(total_steps)), 0, 1)","format":"percent","description":"Progress by step count, not estimated painting time."},{"id":"recipe_reference","label":"Recipe to keep","formula":"paint_recipe","format":"text","description":"Copy this recipe alongside the piece’s name and numbered steps into your own notes."},{"id":"bench_reference","label":"Your bench at a glance","formula":"bench_queue","format":"text","description":"Your current queue and next actions, ready to copy for the next hobby session."}],"createdAt":"2026-11-11T22:14:41.217Z","updatedAt":"2026-11-11T22:14:41.217Z"};
 
 // Craftbench formula runtime v2
 const evaluate = (function createEvaluator() {
@@ -400,7 +413,49 @@ function compute() {
   }
 }
 
+// Answers are kept on this device only (nothing is sent anywhere). Some in-app browsers block storage; then the
+// tool still works, it just does not remember.
+const STORE_KEY = "craftbench:" + TOOL.name + ":" + TOOL.fields.map((f) => f.id).join(",");
+const savedEl = document.getElementById("saved");
+function store() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function restore() {
+  const s = store();
+  if (!s) return;
+  let saved = null;
+  try { saved = JSON.parse(s.getItem(STORE_KEY) || "null"); } catch (e) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  for (const f of TOOL.fields) {
+    const el = document.getElementById(f.id);
+    if (!el || !(f.id in saved)) continue;
+    if (f.type === "toggle") el.checked = Boolean(saved[f.id]);
+    else el.value = saved[f.id];
+    if (f.type === "slider") {
+      const val = el.parentNode.querySelector(".val");
+      if (val) val.textContent = el.value;
+    }
+  }
+}
+function save() {
+  const s = store();
+  if (!s) { savedEl.textContent = ""; return; }
+  try { s.setItem(STORE_KEY, JSON.stringify(readValues())); savedEl.textContent = "Saved on this device"; }
+  catch (e) { savedEl.textContent = ""; }
+}
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("reset").addEventListener("click", () => {
+  const s = store();
+  try { if (s) s.removeItem(STORE_KEY); } catch (e) {}
+  renderFields();
+  compute();
+  savedEl.textContent = "";
+});
+form.addEventListener("input", save);
+form.addEventListener("change", save);
+
 renderFields();
+restore();
 compute();
 </script>
 </body>
