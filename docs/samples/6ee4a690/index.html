@@ -85,6 +85,14 @@
     h1 { font-size: 26px; }
     input, select, textarea { font-size: 16px; }
   }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; margin-top: 16px; }
+  .actions button { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  .actions .saved { font-size: 14px; opacity: 0.75; }
+  @media print {
+    .actions, footer { display: none !important; }
+    .tool { grid-template-columns: 1fr !important; }
+    .outputs { position: static !important; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -98,10 +106,15 @@
     <form id="form" class="panel" onsubmit="return false"></form>
     <div class="panel outputs" id="outputs" role="group" aria-label="Results" aria-live="polite"></div>
   </div>
+  <div class="actions">
+    <button type="button" id="print">Print or save as PDF</button>
+    <button type="button" id="reset">Start again</button>
+    <span class="saved" id="saved" aria-live="polite"></span>
+  </div>
   <footer>Made with Craftbench. Works offline.</footer>
 </main>
 <script>
-const TOOL = {"id":"tool-weekly-reflection-journal-mwdfyb6a","name":"Weekly reflection journal","description":"Weekly prompts taken from the creator's own reminders, with room to write.","category":"Journals and reflection","tags":["weekly journal","creator-led reflection","Muslim lifestyle","British Islam","identity","template"],"fields":[{"id":"creator_reminder","label":"Creator’s own words — this week’s reminder","type":"textarea","defaultValue":"","placeholder":"[Creator: paste your own reminder here.]","help":"Creator-only space. Use your own wording and optionally include the original reminder’s title or date. Leave blank until supplied."},{"id":"creator_prompts","label":"Creator’s own words — weekly reflection prompts","type":"textarea","defaultValue":"","placeholder":"[Creator: add 1–3 short reflection prompts drawn from your own reminder.]","help":"Creator-only space. Keep the prompts manageable in one sitting. No religious wording or prompts are supplied by this template."},{"id":"reader_reflection","label":"Your writing space — this week’s reflection","type":"textarea","defaultValue":"","placeholder":"[Reader: add the week’s date, then write your responses to the creator’s prompts here.]\n\n","help":"Use a few sentences or bullet points. There is no required length; you can leave any prompt unanswered."},{"id":"reader_note","label":"Your writing space — a note for next week","type":"textarea","defaultValue":"","placeholder":"[Reader: optionally leave yourself a short note to revisit next week.]","help":"This is your own note, not generated advice. Stop here when your reflection feels complete."}],"outputs":[{"id":"weekly_reminder","label":"This week’s reminder — creator’s words","formula":"creator_reminder","format":"text","description":"Displays only the reminder entered by the creator."},{"id":"weekly_prompts","label":"This week’s prompts — creator’s words","formula":"creator_prompts","format":"text","description":"Displays only the reflection prompts entered by the creator."},{"id":"completed_reflection","label":"My weekly reflection","formula":"reader_reflection","format":"text","description":"Your dated reflection, in your own words."},{"id":"next_week_note","label":"My note for next week","formula":"reader_note","format":"text","description":"Your optional closing note to revisit at your next sitting."}],"createdAt":"2026-11-12T11:05:00.178Z","updatedAt":"2026-11-12T11:05:00.178Z"};
+const TOOL = {"id":"tool-weekly-reflection-journal-mwdfyb6a","name":"Weekly reflection journal","description":"A weekly page with room for a reminder, some prompts and your own writing.","category":"Journals and reflection","tags":["weekly journal","creator-led reflection","Muslim lifestyle","British Islam","identity","template"],"fields":[{"id":"creator_reminder","label":"Creator’s own words — this week’s reminder","type":"textarea","defaultValue":"","placeholder":"[Creator: paste your own reminder here.]","help":"Creator-only space. Use your own wording and optionally include the original reminder’s title or date. Leave blank until supplied."},{"id":"creator_prompts","label":"Creator’s own words — weekly reflection prompts","type":"textarea","defaultValue":"","placeholder":"[Creator: add 1–3 short reflection prompts drawn from your own reminder.]","help":"Creator-only space. Keep the prompts manageable in one sitting. No religious wording or prompts are supplied by this template."},{"id":"reader_reflection","label":"Your writing space — this week’s reflection","type":"textarea","defaultValue":"","placeholder":"[Reader: add the week’s date, then write your responses to the creator’s prompts here.]\n\n","help":"Use a few sentences or bullet points. There is no required length; you can leave any prompt unanswered."},{"id":"reader_note","label":"Your writing space — a note for next week","type":"textarea","defaultValue":"","placeholder":"[Reader: optionally leave yourself a short note to revisit next week.]","help":"This is your own note, not generated advice. Stop here when your reflection feels complete."}],"outputs":[{"id":"weekly_reminder","label":"This week’s reminder — creator’s words","formula":"creator_reminder","format":"text","description":"Displays only the reminder entered by the creator."},{"id":"weekly_prompts","label":"This week’s prompts — creator’s words","formula":"creator_prompts","format":"text","description":"Displays only the reflection prompts entered by the creator."},{"id":"completed_reflection","label":"My weekly reflection","formula":"reader_reflection","format":"text","description":"Your dated reflection, in your own words."},{"id":"next_week_note","label":"My note for next week","formula":"reader_note","format":"text","description":"Your optional closing note to revisit at your next sitting."}],"createdAt":"2026-11-12T11:05:00.178Z","updatedAt":"2026-11-12T11:05:00.178Z"};
 
 // Craftbench formula runtime v2
 const evaluate = (function createEvaluator() {
@@ -131,11 +144,11 @@ const evaluate = (function createEvaluator() {
           if (expr[i] === "\\") {
             i++;
             const whitespace = { n: "\n", r: "\r", t: "\t" };
-          if (Object.hasOwn(whitespace, expr[i])) {
-            value += whitespace[expr[i++]];
-            continue;
-          }
-          if (expr[i] !== quote && expr[i] !== "\\") throw new Error("Invalid string escape");
+            if (Object.hasOwn(whitespace, expr[i])) {
+              value += whitespace[expr[i++]];
+              continue;
+            }
+            if (expr[i] !== quote && expr[i] !== "\\") throw new Error("Invalid string escape");
           }
           value += expr[i++];
         }
@@ -256,7 +269,9 @@ const evaluate = (function createEvaluator() {
     try {
       const vars = Object.create(null);
       for (const [k, v] of Object.entries(values)) {
-        vars[k] = typeof v === "boolean" ? (v ? 1 : 0) : typeof v === "string" && (!v.trim() || !Number.isFinite(Number(v))) ? v : Number(v) || 0;
+        if (typeof v === "boolean") vars[k] = v ? 1 : 0;
+        else if (typeof v === "string" && (!v.trim() || !Number.isFinite(Number(v)))) vars[k] = v;
+        else vars[k] = Number(v) || 0;
       }
       const value = evalNode(parse(tokenize(formula.trim())), vars);
       if (typeof value !== "string" && !Number.isFinite(value)) return { ok: false, error: "Not finite" };
@@ -398,7 +413,49 @@ function compute() {
   }
 }
 
+// Answers are kept on this device only (nothing is sent anywhere). Some in-app browsers block storage; then the
+// tool still works, it just does not remember.
+const STORE_KEY = "craftbench:" + TOOL.name + ":" + TOOL.fields.map((f) => f.id).join(",");
+const savedEl = document.getElementById("saved");
+function store() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function restore() {
+  const s = store();
+  if (!s) return;
+  let saved = null;
+  try { saved = JSON.parse(s.getItem(STORE_KEY) || "null"); } catch (e) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  for (const f of TOOL.fields) {
+    const el = document.getElementById(f.id);
+    if (!el || !(f.id in saved)) continue;
+    if (f.type === "toggle") el.checked = Boolean(saved[f.id]);
+    else el.value = saved[f.id];
+    if (f.type === "slider") {
+      const val = el.parentNode.querySelector(".val");
+      if (val) val.textContent = el.value;
+    }
+  }
+}
+function save() {
+  const s = store();
+  if (!s) { savedEl.textContent = ""; return; }
+  try { s.setItem(STORE_KEY, JSON.stringify(readValues())); savedEl.textContent = "Saved on this device"; }
+  catch (e) { savedEl.textContent = ""; }
+}
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("reset").addEventListener("click", () => {
+  const s = store();
+  try { if (s) s.removeItem(STORE_KEY); } catch (e) {}
+  renderFields();
+  compute();
+  savedEl.textContent = "";
+});
+form.addEventListener("input", save);
+form.addEventListener("change", save);
+
 renderFields();
+restore();
 compute();
 </script>
 </body>
