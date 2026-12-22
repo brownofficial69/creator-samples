@@ -85,6 +85,14 @@
     h1 { font-size: 26px; }
     input, select, textarea { font-size: 16px; }
   }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; margin-top: 16px; }
+  .actions button { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+  .actions .saved { font-size: 14px; opacity: 0.75; }
+  @media print {
+    .actions, footer { display: none !important; }
+    .tool { grid-template-columns: 1fr !important; }
+    .outputs { position: static !important; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -98,10 +106,15 @@
     <form id="form" class="panel" onsubmit="return false"></form>
     <div class="panel outputs" id="outputs" role="group" aria-label="Results" aria-live="polite"></div>
   </div>
+  <div class="actions">
+    <button type="button" id="print">Print or save as PDF</button>
+    <button type="button" id="reset">Start again</button>
+    <span class="saved" id="saved" aria-live="polite"></span>
+  </div>
   <footer>Made with Craftbench. Works offline.</footer>
 </main>
 <script>
-const TOOL = {"id":"tool-first-home-deposit-calculator-mwc7ys69","name":"First-home deposit calculator","description":"Turns a target price and a monthly saving into a deposit date, with fees and stamp duty as lines the creator can explain.","category":"Personal finance","tags":["first-time buyers","UK","homeownership","deposit","budgeting","free sample"],"fields":[{"id":"home_price","label":"Target home price","type":"number","defaultValue":250000,"min":1000,"step":1000,"unit":"£"},{"id":"deposit_percent","label":"Deposit percentage","type":"slider","defaultValue":10,"min":5,"max":100,"step":1,"unit":"%","help":"Your deposit is the home price multiplied by this percentage. A deposit does not guarantee mortgage approval."},{"id":"saved_already","label":"Already saved towards buying","type":"number","defaultValue":20000,"min":0,"step":100,"unit":"£","help":"Include money available for both your deposit and buying costs. Exclude your emergency fund."},{"id":"monthly_saving","label":"Monthly saving","type":"number","defaultValue":500,"min":1,"step":25,"unit":"£","help":"Use an amount you can consistently save. The estimate rounds up to complete monthly contributions."},{"id":"buying_fees","label":"Buying fees and moving buffer","type":"number","defaultValue":2500,"min":0,"step":100,"unit":"£","help":"Your own allowance for conveyancing, searches, survey, mortgage fees and moving. Exclude property purchase tax, which is calculated separately. This default is only a starting estimate."},{"id":"tax_region","label":"Where are you buying?","type":"select","defaultValue":"england_ni","options":[{"label":"England or Northern Ireland — SDLT","value":"england_ni"},{"label":"Scotland — LBTT","value":"scotland"},{"label":"Wales — LTT","value":"wales"}],"help":"Assumes every buyer qualifies for first-time buyer relief where available. England/NI relief ends above £500,000. Scotland uses a £175,000 first-time buyer nil-rate band. Wales has no separate first-time buyer relief."},{"id":"starting_month","label":"Starting month, as YYYYMM","type":"number","defaultValue":202611,"min":190001,"max":210012,"step":1,"placeholder":"202601","help":"Replace with your starting year and month: for example, 202601 means January 2026. The last two digits must be 01–12. Your first monthly contribution is counted one month after this month."}],"outputs":[{"id":"deposit_amount","label":"Deposit alone","formula":"round(home_price * deposit_percent / 100)","format":"currency","prefix":"","description":"The deposit portion of your target. Fees and property purchase tax are additional."},{"id":"purchase_tax","label":"Stamp duty / property purchase tax","formula":"round(if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)))","format":"currency","prefix":"","description":"SDLT in England/NI, LBTT in Scotland or LTT in Wales. Based on eligible first-time buyer/main-residence assumptions, not additional-property rates."},{"id":"cash_target","label":"Total upfront cash needed","formula":"round(home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)))","format":"currency","prefix":"","description":"Deposit + your fees allowance + property purchase tax. Compare this with the amount already saved."},{"id":"deposit_ready_month","label":"Estimated cash-ready month (YYYYMM)","formula":"floor((floor(starting_month / 100) * 12 + starting_month % 100 - 1 + ceil(max(0, home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)) - saved_already) / max(1, monthly_saving))) / 12) * 100 + (floor(starting_month / 100) * 12 + starting_month % 100 - 1 + ceil(max(0, home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)) - saved_already) / max(1, monthly_saving))) % 12 + 1","format":"number","description":"Read the first four digits as the year and the last two as the month: 202704 means April 2027. Includes saving for fees and tax. If already funded, shows your starting month. This is a savings milestone, not a guaranteed purchase or completion date."}],"createdAt":"2026-11-11T14:33:39.105Z","updatedAt":"2026-11-11T14:33:39.105Z"};
+const TOOL = {"id":"tool-first-home-deposit-calculator-mwc7ys69","name":"First-home deposit calculator","description":"Turns a target price and a monthly saving into a deposit date, with fees and stamp duty shown as separate lines.","category":"Personal finance","tags":["first-time buyers","UK","homeownership","deposit","budgeting","free sample"],"fields":[{"id":"home_price","label":"Target home price","type":"number","defaultValue":250000,"min":1000,"step":1000,"unit":"£"},{"id":"deposit_percent","label":"Deposit percentage","type":"slider","defaultValue":10,"min":5,"max":100,"step":1,"unit":"%","help":"Your deposit is the home price multiplied by this percentage. A deposit does not guarantee mortgage approval."},{"id":"saved_already","label":"Already saved towards buying","type":"number","defaultValue":20000,"min":0,"step":100,"unit":"£","help":"Include money available for both your deposit and buying costs. Exclude your emergency fund."},{"id":"monthly_saving","label":"Monthly saving","type":"number","defaultValue":500,"min":1,"step":25,"unit":"£","help":"Use an amount you can consistently save. The estimate rounds up to complete monthly contributions."},{"id":"buying_fees","label":"Buying fees and moving buffer","type":"number","defaultValue":2500,"min":0,"step":100,"unit":"£","help":"Your own allowance for conveyancing, searches, survey, mortgage fees and moving. Exclude property purchase tax, which is calculated separately. This default is only a starting estimate."},{"id":"tax_region","label":"Where are you buying?","type":"select","defaultValue":"england_ni","options":[{"label":"England or Northern Ireland — SDLT","value":"england_ni"},{"label":"Scotland — LBTT","value":"scotland"},{"label":"Wales — LTT","value":"wales"}],"help":"Assumes every buyer qualifies for first-time buyer relief where available. England/NI relief ends above £500,000. Scotland uses a £175,000 first-time buyer nil-rate band. Wales has no separate first-time buyer relief."},{"id":"starting_month","label":"Starting month, as YYYYMM","type":"number","defaultValue":202701,"min":190001,"max":210012,"step":1,"placeholder":"202601","help":"Replace with your starting year and month: for example, 202601 means January 2026. The last two digits must be 01–12. Your first monthly contribution is counted one month after this month."}],"outputs":[{"id":"deposit_amount","label":"Deposit alone","formula":"round(home_price * deposit_percent / 100)","format":"currency","prefix":"","description":"The deposit portion of your target. Fees and property purchase tax are additional."},{"id":"purchase_tax","label":"Stamp duty / property purchase tax","formula":"round(if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)))","format":"currency","prefix":"","description":"SDLT in England/NI, LBTT in Scotland or LTT in Wales. Based on eligible first-time buyer/main-residence assumptions, not additional-property rates."},{"id":"cash_target","label":"Total upfront cash needed","formula":"round(home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)))","format":"currency","prefix":"","description":"Deposit + your fees allowance + property purchase tax. Compare this with the amount already saved."},{"id":"deposit_ready_month","label":"Estimated cash-ready month (YYYYMM)","formula":"floor((floor(starting_month / 100) * 12 + starting_month % 100 - 1 + ceil(max(0, home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)) - saved_already) / max(1, monthly_saving))) / 12) * 100 + (floor(starting_month / 100) * 12 + starting_month % 100 - 1 + ceil(max(0, home_price * deposit_percent / 100 + buying_fees + if(tax_region == 'england_ni', if(home_price \u003c= 500000, max(0, home_price - 300000) * 0.05, clamp(home_price - 125000, 0, 125000) * 0.02 + clamp(home_price - 250000, 0, 675000) * 0.05 + clamp(home_price - 925000, 0, 575000) * 0.10 + max(0, home_price - 1500000) * 0.12), if(tax_region == 'scotland', clamp(home_price - 175000, 0, 75000) * 0.02 + clamp(home_price - 250000, 0, 75000) * 0.05 + clamp(home_price - 325000, 0, 425000) * 0.10 + max(0, home_price - 750000) * 0.12, clamp(home_price - 225000, 0, 175000) * 0.06 + clamp(home_price - 400000, 0, 350000) * 0.075 + clamp(home_price - 750000, 0, 750000) * 0.10 + max(0, home_price - 1500000) * 0.12)) - saved_already) / max(1, monthly_saving))) % 12 + 1","format":"number","description":"Read the first four digits as the year and the last two as the month: 202704 means April 2027. Includes saving for fees and tax. If already funded, shows your starting month. This is a savings milestone, not a guaranteed purchase or completion date."}],"createdAt":"2026-11-11T14:33:39.105Z","updatedAt":"2026-11-11T14:33:39.105Z"};
 
 // Craftbench formula runtime v2
 const evaluate = (function createEvaluator() {
@@ -131,11 +144,11 @@ const evaluate = (function createEvaluator() {
           if (expr[i] === "\\") {
             i++;
             const whitespace = { n: "\n", r: "\r", t: "\t" };
-          if (Object.hasOwn(whitespace, expr[i])) {
-            value += whitespace[expr[i++]];
-            continue;
-          }
-          if (expr[i] !== quote && expr[i] !== "\\") throw new Error("Invalid string escape");
+            if (Object.hasOwn(whitespace, expr[i])) {
+              value += whitespace[expr[i++]];
+              continue;
+            }
+            if (expr[i] !== quote && expr[i] !== "\\") throw new Error("Invalid string escape");
           }
           value += expr[i++];
         }
@@ -256,7 +269,9 @@ const evaluate = (function createEvaluator() {
     try {
       const vars = Object.create(null);
       for (const [k, v] of Object.entries(values)) {
-        vars[k] = typeof v === "boolean" ? (v ? 1 : 0) : typeof v === "string" && (!v.trim() || !Number.isFinite(Number(v))) ? v : Number(v) || 0;
+        if (typeof v === "boolean") vars[k] = v ? 1 : 0;
+        else if (typeof v === "string" && (!v.trim() || !Number.isFinite(Number(v)))) vars[k] = v;
+        else vars[k] = Number(v) || 0;
       }
       const value = evalNode(parse(tokenize(formula.trim())), vars);
       if (typeof value !== "string" && !Number.isFinite(value)) return { ok: false, error: "Not finite" };
@@ -398,7 +413,49 @@ function compute() {
   }
 }
 
+// Answers are kept on this device only (nothing is sent anywhere). Some in-app browsers block storage; then the
+// tool still works, it just does not remember.
+const STORE_KEY = "craftbench:" + TOOL.name + ":" + TOOL.fields.map((f) => f.id).join(",");
+const savedEl = document.getElementById("saved");
+function store() {
+  try { return window.localStorage; } catch (e) { return null; }
+}
+function restore() {
+  const s = store();
+  if (!s) return;
+  let saved = null;
+  try { saved = JSON.parse(s.getItem(STORE_KEY) || "null"); } catch (e) { saved = null; }
+  if (!saved || typeof saved !== "object") return;
+  for (const f of TOOL.fields) {
+    const el = document.getElementById(f.id);
+    if (!el || !(f.id in saved)) continue;
+    if (f.type === "toggle") el.checked = Boolean(saved[f.id]);
+    else el.value = saved[f.id];
+    if (f.type === "slider") {
+      const val = el.parentNode.querySelector(".val");
+      if (val) val.textContent = el.value;
+    }
+  }
+}
+function save() {
+  const s = store();
+  if (!s) { savedEl.textContent = ""; return; }
+  try { s.setItem(STORE_KEY, JSON.stringify(readValues())); savedEl.textContent = "Saved on this device"; }
+  catch (e) { savedEl.textContent = ""; }
+}
+document.getElementById("print").addEventListener("click", () => window.print());
+document.getElementById("reset").addEventListener("click", () => {
+  const s = store();
+  try { if (s) s.removeItem(STORE_KEY); } catch (e) {}
+  renderFields();
+  compute();
+  savedEl.textContent = "";
+});
+form.addEventListener("input", save);
+form.addEventListener("change", save);
+
 renderFields();
+restore();
 compute();
 </script>
 </body>
